@@ -2,6 +2,7 @@ package dev.nls.watch.ui
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
@@ -21,10 +22,16 @@ object Routes {
 }
 
 @Composable
-fun WatchNavigation() {
+fun WatchNavigation(initialRoute: String? = null) {
     val context = LocalContext.current
     val navController = rememberSwipeDismissableNavController()
     val startDestination = if (PrefsManager.isPhoneCheckComplete(context)) Routes.LOG else Routes.PHONE_CHECK
+
+    LaunchedEffect(initialRoute) {
+        if (initialRoute != null && PrefsManager.isPhoneCheckComplete(context)) {
+            navController.navigate(initialRoute)
+        }
+    }
 
     SwipeDismissableNavHost(
         navController = navController,

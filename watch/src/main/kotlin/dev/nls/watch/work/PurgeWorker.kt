@@ -1,6 +1,7 @@
 package dev.nls.watch.work
 
 import android.content.Context
+import androidx.wear.tiles.TileService
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -10,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.nls.watch.data.AppDatabase
 import dev.nls.watch.data.PrefsManager
+import dev.nls.watch.tile.NotificationTileService
 import java.util.concurrent.TimeUnit
 
 class PurgeWorker(
@@ -23,12 +25,18 @@ class PurgeWorker(
         val ttlHours = PrefsManager.getTtlHours(applicationContext)
         val ttlMillis = ttlHours * 60 * 60 * 1000L
         val cutoff = System.currentTimeMillis() - ttlMillis
+        val countBefore = dao.count()
         dao.deleteOlderThan(cutoff)
 
         // Entry cap enforcement
         val count = dao.count()
         if (count > 500) {
             dao.deleteOldest(count - 500)
+        }
+
+        if (dao.count() < countBefore) {
+            TileService.getUpdater(applicationContext)
+                .requestUpdate(NotificationTileService::class.java)
         }
 
         return Result.success()

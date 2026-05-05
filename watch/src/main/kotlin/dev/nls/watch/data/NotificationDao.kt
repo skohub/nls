@@ -86,6 +86,14 @@ interface NotificationDao {
     @Query("SELECT DISTINCT package_name, app_label FROM notifications ORDER BY app_label ASC")
     fun observeDistinctApps(): Flow<List<AppInfo>>
 
+    @Query("""
+        SELECT * FROM notifications
+        WHERE package_name NOT IN (:blocked)
+        ORDER BY timestamp DESC
+        LIMIT :limit
+    """)
+    suspend fun getRecent(limit: Int, blocked: Set<String>): List<NotificationEntry>
+
     @Query("DELETE FROM notifications WHERE timestamp < :cutoff")
     suspend fun deleteOlderThan(cutoff: Long)
 

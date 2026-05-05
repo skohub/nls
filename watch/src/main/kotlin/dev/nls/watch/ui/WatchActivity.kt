@@ -8,9 +8,10 @@ import dev.nls.watch.ui.theme.WatchTheme
 class WatchActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val navigateTo = intent?.getStringExtra("navigate_to")
         setContent {
             WatchTheme {
-                WatchNavigation()
+                WatchNavigation(initialRoute = navigateTo)
             }
         }
     }
