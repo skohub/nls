@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Notification Log</string>
+    <string name="relay_channel_name">Notification Relay</string>
+    <string name="relay_notification_title">Notification relay active</string>
+    <string name="onboarding_status">Grant the permissions below to get started.</string>
+    <string name="grant_notification_access">Grant Notification Access</string>
+    <string name="disable_battery_opt">Disable Battery Optimisation</string>
+    <string name="done">Done</string>
+</resources>

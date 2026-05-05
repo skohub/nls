@@ -1,0 +1,90 @@
+package dev.nls.app.service
+
+import android.app.Notification
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.util.Log
+import dev.nls.app.shared.MessagePaths
+import dev.nls.app.shared.NotificationPayload
+import com.google.android.gms.wearable.Wearable
+import kotlinx.serialization.json.Json
+import java.util.UUID
+
+class NLService : NotificationListenerService() {
+
+    companion object {
+        private const val TAG = "NLService"
+    }
+
+    private var watchNodeId: String? = null
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        Log.d(TAG, "Listener connected")
+        resolveWatchNode()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (sbn.packageName == packageName) return
+
+        val notification = sbn.notification
+        val extras = notification.extras
+
+        val title = extras.getString(Notification.EXTRA_TITLE).orEmpty()
+        val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val appLabel = resolveAppLabel(sbn.packageName)
+
+        val replyAction = findReplyAction(notification)
+        val id = UUID.randomUUID().toString()
+
+        if (replyAction != null) {
+            ReplyDispatcher.replyActions[id] = replyAction
+        }
+
+        val payload = NotificationPayload(
+            id = id,
+            packageName = sbn.packageName,
+            appLabel = appLabel,
+            title = title,
+            body = body,
+            timestamp = sbn.postTime,
+            hasReplyAction = replyAction != null,
+        )
+
+        Log.d(TAG, "Captured: [$appLabel] $title / $body (reply=${replyAction != null})")
+
+        val jsonBytes = Json.encodeToString(NotificationPayload.serializer(), payload).toByteArray()
+
+        val nodeId = watchNodeId
+        if (nodeId != null) {
+            Wearable.getMessageClient(this)
+                .sendMessage(nodeId, MessagePaths.NOTIFICATION_NEW, jsonBytes)
+            Log.d(TAG, "Relayed to watch node $nodeId")
+        } else {
+            Log.d(TAG, "No watch connected, skipping relay")
+        }
+    }
+
+    private fun resolveAppLabel(packageName: String): String {
+        return try {
+            val appInfo = packageManager.getApplicationInfo(packageName, 0)
+            packageManager.getApplicationLabel(appInfo).toString()
+        } catch (_: Exception) {
+            packageName
+        }
+    }
+
+    private fun findReplyAction(notification: Notification): Notification.Action? {
+        return notification.actions?.firstOrNull { action ->
+            action.remoteInputs?.isNotEmpty() == true
+        }
+    }
+
+    private fun resolveWatchNode() {
+        Wearable.getNodeClient(this).connectedNodes
+            .addOnSuccessListener { nodes ->
+                watchNodeId = nodes.firstOrNull()?.id
+                Log.d(TAG, "Watch node: ${watchNodeId ?: "none"}")
+            }
+    }
+}
