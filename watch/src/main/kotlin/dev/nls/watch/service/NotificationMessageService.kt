@@ -38,6 +38,7 @@ class NotificationMessageService : WearableListenerService() {
                     title = payload.title,
                     body = payload.body,
                     timestamp = payload.timestamp,
+                    iconBytes = payload.iconBytes,
                 )
                 serviceScope.launch {
                     dao.upsertPreservingLocalState(entry)

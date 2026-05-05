@@ -1,6 +1,9 @@
 package dev.nls.app.service
 
 import android.app.Notification
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -8,6 +11,7 @@ import dev.nls.app.shared.MessagePaths
 import dev.nls.app.shared.NotificationPayload
 import com.google.android.gms.wearable.Wearable
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
 
 class NLService : NotificationListenerService() {
 
@@ -19,6 +23,7 @@ class NLService : NotificationListenerService() {
     }
 
     private var watchNodeId: String? = null
+    private val iconCache = HashMap<String, ByteArray>()
 
     override fun onListenerConnected() {
         super.onListenerConnected()
@@ -47,6 +52,8 @@ class NLService : NotificationListenerService() {
         val id = sbn.key
         ReplyDispatcher.replyActions[id] = replyAction
 
+        val iconBytes = extractIconBytes(sbn.packageName)
+
         val payload = NotificationPayload(
             id = id,
             packageName = sbn.packageName,
@@ -54,6 +61,7 @@ class NLService : NotificationListenerService() {
             title = title,
             body = body,
             timestamp = sbn.postTime,
+            iconBytes = iconBytes,
         )
 
         Log.d(TAG, "Captured: [$appLabel] $title / $body")
@@ -87,6 +95,31 @@ class NLService : NotificationListenerService() {
     private fun findReplyAction(notification: Notification): Notification.Action? {
         return notification.actions?.firstOrNull { action ->
             action.remoteInputs?.isNotEmpty() == true
+        }
+    }
+
+    private fun extractIconBytes(packageName: String): ByteArray? {
+        iconCache[packageName]?.let { return it }
+        return try {
+            val drawable = packageManager.getApplicationIcon(packageName)
+            val bitmap = if (drawable is BitmapDrawable) {
+                drawable.bitmap
+            } else {
+                val bmp = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bmp)
+                drawable.setBounds(0, 0, 48, 48)
+                drawable.draw(canvas)
+                bmp
+            }
+            val scaled = Bitmap.createScaledBitmap(bitmap, 48, 48, true)
+            val stream = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            val bytes = stream.toByteArray()
+            iconCache[packageName] = bytes
+            bytes
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to extract icon for $packageName", e)
+            null
         }
     }
 

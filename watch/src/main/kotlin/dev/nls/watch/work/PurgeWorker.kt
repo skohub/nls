@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.nls.watch.data.AppDatabase
+import dev.nls.watch.data.PrefsManager
 import java.util.concurrent.TimeUnit
 
 class PurgeWorker(
@@ -19,8 +20,8 @@ class PurgeWorker(
     override suspend fun doWork(): Result {
         val dao = AppDatabase.getInstance(applicationContext).notificationDao()
 
-        // TTL purge: default 6 hours
-        val ttlMillis = 6 * 60 * 60 * 1000L
+        val ttlHours = PrefsManager.getTtlHours(applicationContext)
+        val ttlMillis = ttlHours * 60 * 60 * 1000L
         val cutoff = System.currentTimeMillis() - ttlMillis
         dao.deleteOlderThan(cutoff)
 

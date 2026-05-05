@@ -10,6 +10,7 @@ data class NotificationPayload(
     val title: String,
     val body: String,
     val timestamp: Long,
+    val iconBytes: ByteArray? = null,
 )
 
 @Serializable

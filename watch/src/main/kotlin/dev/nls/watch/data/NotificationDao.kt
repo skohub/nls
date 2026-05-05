@@ -25,24 +25,26 @@ interface NotificationDao {
     @Query("""
         UPDATE notifications
         SET title = :title, body = :body, timestamp = :timestamp,
-            app_label = :appLabel, package_name = :packageName
+            app_label = :appLabel, package_name = :packageName,
+            icon_bytes = :iconBytes
         WHERE id = :id
     """)
     suspend fun updateContent(
         id: String, title: String, body: String, timestamp: Long,
-        appLabel: String, packageName: String,
+        appLabel: String, packageName: String, iconBytes: ByteArray?,
     )
 
     @Query("""
         UPDATE notifications
         SET title = :title, body = :body, timestamp = :timestamp,
             app_label = :appLabel, package_name = :packageName,
+            icon_bytes = :iconBytes,
             replied = 0, reply_expired = 0
         WHERE id = :id
     """)
     suspend fun updateContentAndResetReplyState(
         id: String, title: String, body: String, timestamp: Long,
-        appLabel: String, packageName: String,
+        appLabel: String, packageName: String, iconBytes: ByteArray?,
     )
 
     @Transaction
@@ -57,6 +59,7 @@ interface NotificationDao {
                     timestamp = entry.timestamp,
                     appLabel = entry.appLabel,
                     packageName = entry.packageName,
+                    iconBytes = entry.iconBytes,
                 )
             } else {
                 updateContent(
@@ -66,6 +69,7 @@ interface NotificationDao {
                     timestamp = entry.timestamp,
                     appLabel = entry.appLabel,
                     packageName = entry.packageName,
+                    iconBytes = entry.iconBytes,
                 )
             }
         } else {
@@ -78,6 +82,9 @@ interface NotificationDao {
 
     @Query("UPDATE notifications SET reply_expired = 1 WHERE id = :id")
     suspend fun markReplyExpired(id: String)
+
+    @Query("SELECT DISTINCT package_name, app_label FROM notifications ORDER BY app_label ASC")
+    fun observeDistinctApps(): Flow<List<AppInfo>>
 
     @Query("DELETE FROM notifications WHERE timestamp < :cutoff")
     suspend fun deleteOlderThan(cutoff: Long)
