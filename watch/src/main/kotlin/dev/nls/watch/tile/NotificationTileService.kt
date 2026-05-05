@@ -1,7 +1,5 @@
 package dev.nls.watch.tile
 
-import android.content.ComponentName
-import android.content.Intent
 import android.net.Uri
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders.argb
@@ -9,15 +7,16 @@ import androidx.wear.protolayout.DimensionBuilders.dp
 import androidx.wear.protolayout.DimensionBuilders.expand
 import androidx.wear.protolayout.DimensionBuilders.sp
 import androidx.wear.protolayout.DimensionBuilders.wrap
+import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.LayoutElementBuilders.Box
 import androidx.wear.protolayout.LayoutElementBuilders.Column
-import androidx.wear.protolayout.LayoutElementBuilders.FontStyles
 import androidx.wear.protolayout.LayoutElementBuilders.Row
 import androidx.wear.protolayout.LayoutElementBuilders.Spacer
 import androidx.wear.protolayout.LayoutElementBuilders.Text
 import androidx.wear.protolayout.ModifiersBuilders.Clickable
 import androidx.wear.protolayout.ModifiersBuilders.Modifiers
 import androidx.wear.protolayout.ModifiersBuilders.Padding
+import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.ResourceBuilders.Resources
 import androidx.wear.protolayout.TimelineBuilders.Timeline
 import androidx.wear.protolayout.TimelineBuilders.TimelineEntry
@@ -28,7 +27,6 @@ import dev.nls.watch.data.AppDatabase
 import dev.nls.watch.data.NotificationEntry
 import dev.nls.watch.data.PrefsManager
 import dev.nls.watch.ui.WatchActivity
-import dev.nls.watch.ui.log.formatRelativeTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,11 +36,8 @@ import kotlin.math.abs
 
 class NotificationTileService : TileService() {
 
-    companion object {
-        private const val RESOURCES_VERSION = "1"
-    }
-
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var cachedEntries: List<NotificationEntry> = emptyList()
 
     override fun onDestroy() {
         serviceScope.cancel()
@@ -53,31 +48,48 @@ class NotificationTileService : TileService() {
         serviceScope.future { buildTile() }
 
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest) =
-        serviceScope.future {
-            Resources.Builder()
-                .setVersion(RESOURCES_VERSION)
-                .build()
+        serviceScope.future { buildResources() }
+
+    private fun buildResources(): Resources {
+        val builder = Resources.Builder().setVersion(resourcesVersion())
+        for (entry in cachedEntries) {
+            val bytes = entry.iconBytes ?: continue
+            builder.addIdToImageMapping(
+                iconResourceId(entry.packageName),
+                ResourceBuilders.ImageResource.Builder()
+                    .setInlineResource(
+                        ResourceBuilders.InlineImageResource.Builder()
+                            .setData(bytes)
+                            .setWidthPx(48)
+                            .setHeightPx(48)
+                            .setFormat(ResourceBuilders.IMAGE_FORMAT_UNDEFINED)
+                            .build()
+                    )
+                    .build()
+            )
         }
+        return builder.build()
+    }
 
     private suspend fun buildTile(): Tile {
         val dao = AppDatabase.getInstance(this).notificationDao()
         val blocked = PrefsManager.getBlockedPackages(this)
-        val entries = dao.getRecent(limit = 8, blocked = blocked)
+        cachedEntries = dao.getRecent(limit = 8, blocked = blocked)
 
-        val layout = if (entries.isEmpty()) {
+        val layout = if (cachedEntries.isEmpty()) {
             buildEmptyLayout()
         } else {
-            buildNotificationList(entries)
+            buildNotificationList(cachedEntries)
         }
 
         return Tile.Builder()
-            .setResourcesVersion(RESOURCES_VERSION)
+            .setResourcesVersion(resourcesVersion())
             .setTileTimeline(
                 Timeline.Builder()
                     .addTimelineEntry(
                         TimelineEntry.Builder()
                             .setLayout(
-                                androidx.wear.protolayout.LayoutElementBuilders.Layout.Builder()
+                                LayoutElementBuilders.Layout.Builder()
                                     .setRoot(layout)
                                     .build()
                             )
@@ -88,21 +100,30 @@ class NotificationTileService : TileService() {
             .build()
     }
 
-    private fun buildEmptyLayout(): androidx.wear.protolayout.LayoutElementBuilders.LayoutElement {
+    private fun resourcesVersion(): String {
+        val iconHashes = cachedEntries
+            .filter { it.iconBytes != null }
+            .distinctBy { it.packageName }
+            .sortedBy { it.packageName }
+            .map { it.packageName.hashCode() xor it.iconBytes.contentHashCode() }
+        return iconHashes.hashCode().toString()
+    }
+
+    private fun iconResourceId(packageName: String) = "icon_$packageName"
+
+    private fun buildEmptyLayout(): LayoutElementBuilders.LayoutElement {
         return Box.Builder()
             .setWidth(expand())
             .setHeight(expand())
             .addContent(
                 Column.Builder()
                     .setWidth(expand())
-                    .setHorizontalAlignment(
-                        androidx.wear.protolayout.LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER
-                    )
+                    .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
                     .addContent(
                         Text.Builder()
                             .setText("No notifications")
                             .setFontStyle(
-                                androidx.wear.protolayout.LayoutElementBuilders.FontStyle.Builder()
+                                LayoutElementBuilders.FontStyle.Builder()
                                     .setSize(sp(14f))
                                     .setColor(argb(0xFFAAAAAA.toInt()))
                                     .build()
@@ -118,7 +139,7 @@ class NotificationTileService : TileService() {
 
     private fun buildNotificationList(
         entries: List<NotificationEntry>,
-    ): androidx.wear.protolayout.LayoutElementBuilders.LayoutElement {
+    ): LayoutElementBuilders.LayoutElement {
         val column = Column.Builder()
             .setWidth(expand())
             .setModifiers(
@@ -146,15 +167,13 @@ class NotificationTileService : TileService() {
 
     private fun buildNotificationRow(
         entry: NotificationEntry,
-    ): androidx.wear.protolayout.LayoutElementBuilders.LayoutElement {
+    ): LayoutElementBuilders.LayoutElement {
         val encodedId = Uri.encode(entry.id)
         val clickable = launchActivityClickable("detail/$encodedId")
 
         return Row.Builder()
             .setWidth(expand())
-            .setVerticalAlignment(
-                androidx.wear.protolayout.LayoutElementBuilders.VERTICAL_ALIGN_CENTER
-            )
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 Modifiers.Builder()
                     .setClickable(clickable)
@@ -166,45 +185,46 @@ class NotificationTileService : TileService() {
                     )
                     .build()
             )
-            .addContent(buildAppInitial(entry.appLabel))
-            .addContent(spacer(6f))
+            .addContent(buildAppIcon(entry))
+            .addContent(
+                Spacer.Builder().setWidth(dp(6f)).build()
+            )
             .addContent(
                 Column.Builder()
                     .setWidth(expand())
                     .addContent(
-                        Text.Builder()
-                            .setText(entry.title.take(30))
-                            .setFontStyle(
-                                androidx.wear.protolayout.LayoutElementBuilders.FontStyle.Builder()
-                                    .setSize(sp(12f))
-                                    .setColor(argb(0xFFFFFFFF.toInt()))
-                                    .setWeight(
-                                        androidx.wear.protolayout.LayoutElementBuilders.FONT_WEIGHT_BOLD
+                        Box.Builder()
+                            .setWidth(expand())
+                            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                            .addContent(
+                                Text.Builder()
+                                    .setText(entry.title.take(30))
+                                    .setFontStyle(
+                                        LayoutElementBuilders.FontStyle.Builder()
+                                            .setSize(sp(12f))
+                                            .setColor(argb(0xFFFFFFFF.toInt()))
+                                            .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
+                                            .build()
                                     )
+                                    .setMaxLines(1)
                                     .build()
                             )
-                            .setMaxLines(1)
                             .build()
                     )
                     .addContent(
-                        Text.Builder()
-                            .setText(entry.body.take(50))
-                            .setFontStyle(
-                                androidx.wear.protolayout.LayoutElementBuilders.FontStyle.Builder()
-                                    .setSize(sp(11f))
-                                    .setColor(argb(0xFFCCCCCC.toInt()))
-                                    .build()
-                            )
-                            .setMaxLines(1)
-                            .build()
-                    )
-                    .addContent(
-                        Text.Builder()
-                            .setText(formatRelativeTime(entry.timestamp))
-                            .setFontStyle(
-                                androidx.wear.protolayout.LayoutElementBuilders.FontStyle.Builder()
-                                    .setSize(sp(10f))
-                                    .setColor(argb(0xFF888888.toInt()))
+                        Box.Builder()
+                            .setWidth(expand())
+                            .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_START)
+                            .addContent(
+                                Text.Builder()
+                                    .setText(entry.body.take(50))
+                                    .setFontStyle(
+                                        LayoutElementBuilders.FontStyle.Builder()
+                                            .setSize(sp(11f))
+                                            .setColor(argb(0xFFCCCCCC.toInt()))
+                                            .build()
+                                    )
+                                    .setMaxLines(1)
                                     .build()
                             )
                             .build()
@@ -214,11 +234,32 @@ class NotificationTileService : TileService() {
             .build()
     }
 
-    private fun buildAppInitial(
-        appLabel: String,
-    ): androidx.wear.protolayout.LayoutElementBuilders.LayoutElement {
-        val initial = (appLabel.firstOrNull()?.uppercase() ?: "?")
-        val hue = abs(appLabel.hashCode() % 360).toFloat()
+    private fun buildAppIcon(
+        entry: NotificationEntry,
+    ): LayoutElementBuilders.LayoutElement {
+        if (entry.iconBytes != null) {
+            return LayoutElementBuilders.Image.Builder()
+                .setResourceId(iconResourceId(entry.packageName))
+                .setWidth(dp(22f))
+                .setHeight(dp(22f))
+                .setModifiers(
+                    Modifiers.Builder()
+                        .setBackground(
+                            androidx.wear.protolayout.ModifiersBuilders.Background.Builder()
+                                .setCorner(
+                                    androidx.wear.protolayout.ModifiersBuilders.Corner.Builder()
+                                        .setRadius(dp(11f))
+                                        .build()
+                                )
+                                .build()
+                        )
+                        .build()
+                )
+                .build()
+        }
+
+        val initial = entry.appLabel.firstOrNull()?.uppercase() ?: "?"
+        val hue = abs(entry.appLabel.hashCode() % 360).toFloat()
         val color = android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.5f, 0.7f))
 
         return Box.Builder()
@@ -242,7 +283,7 @@ class NotificationTileService : TileService() {
                 Text.Builder()
                     .setText(initial)
                     .setFontStyle(
-                        androidx.wear.protolayout.LayoutElementBuilders.FontStyle.Builder()
+                        LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(11f))
                             .setColor(argb(0xFFFFFFFF.toInt()))
                             .build()
@@ -252,7 +293,7 @@ class NotificationTileService : TileService() {
             .build()
     }
 
-    private fun buildSettingsChip(): androidx.wear.protolayout.LayoutElementBuilders.LayoutElement {
+    private fun buildSettingsChip(): LayoutElementBuilders.LayoutElement {
         return Box.Builder()
             .setWidth(expand())
             .setHeight(wrap())
@@ -281,7 +322,7 @@ class NotificationTileService : TileService() {
                 Text.Builder()
                     .setText("Settings")
                     .setFontStyle(
-                        androidx.wear.protolayout.LayoutElementBuilders.FontStyle.Builder()
+                        LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(12f))
                             .setColor(argb(0xFFFFFFFF.toInt()))
                             .build()
@@ -312,7 +353,7 @@ class NotificationTileService : TileService() {
             .build()
     }
 
-    private fun spacer(heightDp: Float): androidx.wear.protolayout.LayoutElementBuilders.LayoutElement {
+    private fun spacer(heightDp: Float): LayoutElementBuilders.LayoutElement {
         return Spacer.Builder()
             .setHeight(dp(heightDp))
             .build()
