@@ -59,7 +59,12 @@ class NLService : NotificationListenerService() {
         if (nodeId != null) {
             Wearable.getMessageClient(this)
                 .sendMessage(nodeId, MessagePaths.NOTIFICATION_NEW, jsonBytes)
-            Log.d(TAG, "Relayed to watch node $nodeId")
+                .addOnSuccessListener { requestId ->
+                    Log.d(TAG, "Message sent OK, requestId=$requestId nodeId=$nodeId")
+                }
+                .addOnFailureListener { e ->
+                    Log.e(TAG, "Message send FAILED to nodeId=$nodeId", e)
+                }
         } else {
             Log.d(TAG, "No watch connected, skipping relay")
         }

@@ -27,7 +27,7 @@ class OnboardingActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (isSetupComplete()) {
+        if (isNotificationAccessGranted() && isBatteryOptDisabled()) {
             startRelayService()
             finish()
             return

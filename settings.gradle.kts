@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "nls"
 include(":app")
+include(":watch")

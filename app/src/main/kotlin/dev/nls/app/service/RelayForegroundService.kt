@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
+import android.util.Log
 import dev.nls.app.R
 import dev.nls.app.shared.MessagePaths
 import com.google.android.gms.wearable.MessageClient
@@ -16,12 +17,14 @@ import com.google.android.gms.wearable.Wearable
 class RelayForegroundService : Service(), MessageClient.OnMessageReceivedListener {
 
     companion object {
+        private const val TAG = "RelayService"
         private const val CHANNEL_ID = "relay_channel"
         private const val NOTIFICATION_ID = 1
     }
 
     override fun onCreate() {
         super.onCreate()
+        Log.d(TAG, "RelayForegroundService created")
         createNotificationChannel()
         val notification = buildNotification()
         startForeground(
@@ -30,6 +33,7 @@ class RelayForegroundService : Service(), MessageClient.OnMessageReceivedListene
             ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING,
         )
         Wearable.getMessageClient(this).addListener(this)
+        Log.d(TAG, "MessageClient listener registered")
     }
 
     override fun onDestroy() {
@@ -44,6 +48,7 @@ class RelayForegroundService : Service(), MessageClient.OnMessageReceivedListene
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onMessageReceived(event: MessageEvent) {
+        Log.d(TAG, "Message received: path=${event.path} size=${event.data.size}")
         if (event.path == MessagePaths.NOTIFICATION_REPLY) {
             ReplyDispatcher.dispatch(this, event.sourceNodeId, event.data)
         }
