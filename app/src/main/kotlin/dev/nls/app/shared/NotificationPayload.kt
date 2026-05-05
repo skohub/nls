@@ -10,7 +10,6 @@ data class NotificationPayload(
     val title: String,
     val body: String,
     val timestamp: Long,
-    val hasReplyAction: Boolean,
 )
 
 @Serializable

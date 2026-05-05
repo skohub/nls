@@ -13,7 +13,6 @@ data class NotificationEntry(
     val body: String,
     val timestamp: Long,
     @ColumnInfo(name = "icon_bytes") val iconBytes: ByteArray? = null,
-    @ColumnInfo(name = "has_reply_action") val hasReplyAction: Boolean,
     val replied: Boolean = false,
     @ColumnInfo(name = "reply_expired") val replyExpired: Boolean = false,
 )

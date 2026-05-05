@@ -78,61 +78,52 @@ fun DetailScreen(
                     style = MaterialTheme.typography.body1,
                 )
             }
-            if (currentEntry.hasReplyAction && !currentEntry.replied && !currentEntry.replyExpired) {
-                item {
-                    when (replyState) {
-                        is ReplyState.Idle -> {
-                            Chip(
-                                onClick = {
-                                    val remoteInput = RemoteInput.Builder(REPLY_KEY)
-                                        .setLabel("Reply")
-                                        .build()
-                                    val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
-                                    RemoteInputIntentHelper.putRemoteInputsExtra(
-                                        intent,
-                                        listOf(remoteInput)
-                                    )
-                                    replyLauncher.launch(intent)
-                                },
-                                label = { Text("Reply") },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ChipDefaults.primaryChipColors(),
-                            )
-                        }
-                        is ReplyState.Sending -> {
-                            Chip(
-                                onClick = {},
-                                label = { Text("Sending...") },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = false,
-                            )
-                        }
-                        is ReplyState.Sent -> {
-                            Chip(
-                                onClick = {},
-                                label = { Text("Sent") },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = false,
-                            )
-                        }
-                        is ReplyState.Error -> {
-                            Chip(
-                                onClick = {},
-                                label = { Text("Failed to send") },
-                                modifier = Modifier.fillMaxWidth(),
-                                enabled = false,
+            if (!currentEntry.replyExpired) {
+                if (replyState is ReplyState.Sending) {
+                    item {
+                        Text(
+                            text = "Sending...",
+                            style = MaterialTheme.typography.caption1,
+                            color = MaterialTheme.colors.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    if (replyState is ReplyState.Sent || currentEntry.replied) {
+                        item {
+                            Text(
+                                text = "Replied",
+                                style = MaterialTheme.typography.caption1,
+                                color = MaterialTheme.colors.primary,
                             )
                         }
                     }
-                }
-            }
-            if (currentEntry.replied) {
-                item {
-                    Text(
-                        text = "Replied",
-                        style = MaterialTheme.typography.caption1,
-                        color = MaterialTheme.colors.primary,
-                    )
+                    if (replyState is ReplyState.Error) {
+                        item {
+                            Text(
+                                text = "Failed to send",
+                                style = MaterialTheme.typography.caption1,
+                                color = MaterialTheme.colors.error,
+                            )
+                        }
+                    }
+                    item {
+                        Chip(
+                            onClick = {
+                                val remoteInput = RemoteInput.Builder(REPLY_KEY)
+                                    .setLabel("Reply")
+                                    .build()
+                                val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
+                                RemoteInputIntentHelper.putRemoteInputsExtra(
+                                    intent,
+                                    listOf(remoteInput)
+                                )
+                                replyLauncher.launch(intent)
+                            },
+                            label = { Text("Reply") },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ChipDefaults.primaryChipColors(),
+                        )
+                    }
                 }
             }
             if (currentEntry.replyExpired) {

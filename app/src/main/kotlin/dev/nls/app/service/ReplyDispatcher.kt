@@ -42,6 +42,8 @@ object ReplyDispatcher {
         val resultBytes = Json.encodeToString(ReplyResult.serializer(), result).toByteArray()
         Wearable.getMessageClient(context)
             .sendMessage(nodeId, MessagePaths.NOTIFICATION_REPLY_RESULT, resultBytes)
+            .addOnSuccessListener { Log.d(TAG, "ReplyResult sent OK to $nodeId") }
+            .addOnFailureListener { e -> Log.e(TAG, "ReplyResult send FAILED", e) }
     }
 
     private fun fireReply(context: Context, action: Notification.Action, replyText: String) {

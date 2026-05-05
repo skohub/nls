@@ -26,8 +26,9 @@ class OnboardingActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        supportActionBar?.hide()
 
-        if (isNotificationAccessGranted() && isBatteryOptDisabled()) {
+        if (NLService.isConnected && isBatteryOptDisabled()) {
             startRelayService()
             finish()
             return
@@ -77,7 +78,7 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun updateState() {
-        val hasNLS = isNotificationAccessGranted()
+        val hasNLS = NLService.isConnected
         val hasBattery = isBatteryOptDisabled()
 
         notificationAccessBtn.isEnabled = !hasNLS

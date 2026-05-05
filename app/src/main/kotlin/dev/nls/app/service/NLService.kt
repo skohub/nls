@@ -8,20 +8,29 @@ import dev.nls.app.shared.MessagePaths
 import dev.nls.app.shared.NotificationPayload
 import com.google.android.gms.wearable.Wearable
 import kotlinx.serialization.json.Json
-import java.util.UUID
 
 class NLService : NotificationListenerService() {
 
     companion object {
         private const val TAG = "NLService"
+        @Volatile
+        var isConnected: Boolean = false
+            private set
     }
 
     private var watchNodeId: String? = null
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        isConnected = true
         Log.d(TAG, "Listener connected")
         resolveWatchNode()
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        isConnected = false
+        Log.d(TAG, "Listener disconnected")
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -34,12 +43,9 @@ class NLService : NotificationListenerService() {
         val body = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         val appLabel = resolveAppLabel(sbn.packageName)
 
-        val replyAction = findReplyAction(notification)
-        val id = UUID.randomUUID().toString()
-
-        if (replyAction != null) {
-            ReplyDispatcher.replyActions[id] = replyAction
-        }
+        val replyAction = findReplyAction(notification) ?: return
+        val id = sbn.key
+        ReplyDispatcher.replyActions[id] = replyAction
 
         val payload = NotificationPayload(
             id = id,
@@ -48,10 +54,9 @@ class NLService : NotificationListenerService() {
             title = title,
             body = body,
             timestamp = sbn.postTime,
-            hasReplyAction = replyAction != null,
         )
 
-        Log.d(TAG, "Captured: [$appLabel] $title / $body (reply=${replyAction != null})")
+        Log.d(TAG, "Captured: [$appLabel] $title / $body")
 
         val jsonBytes = Json.encodeToString(NotificationPayload.serializer(), payload).toByteArray()
 

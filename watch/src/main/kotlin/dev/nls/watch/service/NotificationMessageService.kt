@@ -38,11 +38,10 @@ class NotificationMessageService : WearableListenerService() {
                     title = payload.title,
                     body = payload.body,
                     timestamp = payload.timestamp,
-                    hasReplyAction = payload.hasReplyAction,
                 )
                 serviceScope.launch {
-                    dao.insert(entry)
-                    Log.d(TAG, "Inserted entry id=${entry.id}")
+                    dao.upsertPreservingLocalState(entry)
+                    Log.d(TAG, "Upserted entry id=${entry.id}")
                     val count = dao.count()
                     if (count > 500) {
                         dao.deleteOldest(count - 500)

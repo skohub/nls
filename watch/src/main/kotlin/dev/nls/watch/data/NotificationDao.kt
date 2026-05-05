@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -15,8 +16,62 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications WHERE id = :id")
     suspend fun getById(id: String): NotificationEntry?
 
+    @Query("SELECT * FROM notifications WHERE id = :id")
+    fun observeById(id: String): Flow<NotificationEntry?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: NotificationEntry)
+
+    @Query("""
+        UPDATE notifications
+        SET title = :title, body = :body, timestamp = :timestamp,
+            app_label = :appLabel, package_name = :packageName
+        WHERE id = :id
+    """)
+    suspend fun updateContent(
+        id: String, title: String, body: String, timestamp: Long,
+        appLabel: String, packageName: String,
+    )
+
+    @Query("""
+        UPDATE notifications
+        SET title = :title, body = :body, timestamp = :timestamp,
+            app_label = :appLabel, package_name = :packageName,
+            replied = 0, reply_expired = 0
+        WHERE id = :id
+    """)
+    suspend fun updateContentAndResetReplyState(
+        id: String, title: String, body: String, timestamp: Long,
+        appLabel: String, packageName: String,
+    )
+
+    @Transaction
+    suspend fun upsertPreservingLocalState(entry: NotificationEntry) {
+        val existing = getById(entry.id)
+        if (existing != null) {
+            if (existing.body != entry.body || existing.title != entry.title) {
+                updateContentAndResetReplyState(
+                    id = entry.id,
+                    title = entry.title,
+                    body = entry.body,
+                    timestamp = entry.timestamp,
+                    appLabel = entry.appLabel,
+                    packageName = entry.packageName,
+                )
+            } else {
+                updateContent(
+                    id = entry.id,
+                    title = entry.title,
+                    body = entry.body,
+                    timestamp = entry.timestamp,
+                    appLabel = entry.appLabel,
+                    packageName = entry.packageName,
+                )
+            }
+        } else {
+            insert(entry)
+        }
+    }
 
     @Query("UPDATE notifications SET replied = 1 WHERE id = :id")
     suspend fun markReplied(id: String)

@@ -1,6 +1,7 @@
 package dev.nls.watch.ui
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
@@ -14,7 +15,7 @@ object Routes {
     const val PHONE_CHECK = "phone_check"
     const val LOG = "log"
     const val DETAIL = "detail/{notificationId}"
-    fun detail(id: String) = "detail/$id"
+    fun detail(id: String) = "detail/${Uri.encode(id)}"
 }
 
 @Composable
@@ -41,7 +42,8 @@ fun WatchNavigation() {
             })
         }
         composable(Routes.DETAIL) { backStackEntry ->
-            val notificationId = backStackEntry.arguments?.getString("notificationId") ?: return@composable
+            val notificationId = backStackEntry.arguments?.getString("notificationId")
+                ?.let { Uri.decode(it) } ?: return@composable
             DetailScreen(notificationId = notificationId)
         }
     }

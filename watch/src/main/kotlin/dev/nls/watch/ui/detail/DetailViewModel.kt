@@ -9,8 +9,10 @@ import dev.nls.watch.data.NotificationEntry
 import dev.nls.watch.shared.MessagePaths
 import dev.nls.watch.shared.ReplyRequest
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.json.Json
@@ -22,17 +24,11 @@ class DetailViewModel(
 
     private val dao = AppDatabase.getInstance(application).notificationDao()
 
-    private val _entry = MutableStateFlow<NotificationEntry?>(null)
-    val entry: StateFlow<NotificationEntry?> = _entry.asStateFlow()
+    val entry: StateFlow<NotificationEntry?> = dao.observeById(notificationId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _replyState = MutableStateFlow<ReplyState>(ReplyState.Idle)
     val replyState: StateFlow<ReplyState> = _replyState.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            _entry.value = dao.getById(notificationId)
-        }
-    }
 
     fun sendReply(text: String) {
         _replyState.value = ReplyState.Sending
