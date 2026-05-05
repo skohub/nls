@@ -118,7 +118,7 @@ private fun NotificationCard(
 }
 
 @Composable
-private fun AppIcon(appLabel: String, iconBytes: ByteArray?) {
+internal fun AppIcon(appLabel: String, iconBytes: ByteArray?, size: Int = 28) {
     if (iconBytes != null) {
         val bitmap = remember(iconBytes) {
             BitmapFactory.decodeByteArray(iconBytes, 0, iconBytes.size)
@@ -128,7 +128,7 @@ private fun AppIcon(appLabel: String, iconBytes: ByteArray?) {
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = appLabel,
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(size.dp)
                     .clip(CircleShape),
                 contentScale = ContentScale.Crop,
             )
@@ -139,7 +139,7 @@ private fun AppIcon(appLabel: String, iconBytes: ByteArray?) {
     val color = Color(colorForLabel(appLabel))
     Box(
         modifier = Modifier
-            .size(28.dp)
+            .size(size.dp)
             .clip(CircleShape)
             .background(color),
         contentAlignment = Alignment.Center,
@@ -152,7 +152,7 @@ private fun AppIcon(appLabel: String, iconBytes: ByteArray?) {
     }
 }
 
-private fun colorForLabel(label: String): Long {
+internal fun colorForLabel(label: String): Long {
     val hue = abs(label.hashCode() % 360).toFloat()
     return android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.5f, 0.7f)).toLong() or 0xFF000000
 }

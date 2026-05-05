@@ -15,7 +15,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import dev.nls.app.R
 import dev.nls.app.service.NLService
-import dev.nls.app.service.RelayForegroundService
 
 class OnboardingActivity : AppCompatActivity() {
 
@@ -29,7 +28,6 @@ class OnboardingActivity : AppCompatActivity() {
         supportActionBar?.hide()
 
         if (NLService.isConnected && isBatteryOptDisabled()) {
-            startRelayService()
             finish()
             return
         }
@@ -63,7 +61,6 @@ class OnboardingActivity : AppCompatActivity() {
             isEnabled = false
             setOnClickListener {
                 markSetupComplete()
-                startRelayService()
                 finish()
             }
         }
@@ -118,10 +115,6 @@ class OnboardingActivity : AppCompatActivity() {
             data = Uri.parse("package:$packageName")
         }
         startActivity(intent)
-    }
-
-    private fun startRelayService() {
-        startForegroundService(Intent(this, RelayForegroundService::class.java))
     }
 
     private fun isSetupComplete(): Boolean {

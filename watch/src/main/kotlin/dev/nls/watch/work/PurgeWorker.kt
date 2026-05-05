@@ -50,7 +50,7 @@ class PurgeWorker(
                 .setRequiresBatteryNotLow(true)
                 .build()
 
-            val request = PeriodicWorkRequestBuilder<PurgeWorker>(15, TimeUnit.MINUTES)
+            val request = PeriodicWorkRequestBuilder<PurgeWorker>(1, TimeUnit.HOURS)
                 .setConstraints(constraints)
                 .build()
 

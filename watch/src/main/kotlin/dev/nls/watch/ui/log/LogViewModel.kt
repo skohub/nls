@@ -29,6 +29,11 @@ class LogViewModel(application: Application) : AndroidViewModel(application) {
         PrefsManager.prefs(context).registerOnSharedPreferenceChangeListener(prefsListener)
     }
 
+    override fun onCleared() {
+        PrefsManager.prefs(context).unregisterOnSharedPreferenceChangeListener(prefsListener)
+        super.onCleared()
+    }
+
     val notifications: StateFlow<List<NotificationEntry>> =
         combine(dao.observeAll(), refreshTrigger) { entries, _ ->
             val blocked = PrefsManager.getBlockedPackages(context)

@@ -32,6 +32,7 @@ import dev.nls.watch.ui.log.formatRelativeTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.guava.future
 import kotlin.math.abs
 
@@ -42,6 +43,11 @@ class NotificationTileService : TileService() {
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
+    }
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest) =
         serviceScope.future { buildTile() }
